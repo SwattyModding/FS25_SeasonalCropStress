@@ -226,3 +226,12 @@ Issue #69 was the GitHub tracker for the v1.2.0 gaps. Every track is compared wi
 - [x] Tests: new bar `SCS-273-*` (6 files, 222 assertions; on the #249 head the 6 files fail: 14 passed and 37 failed before two of them stop at load); a whole game year against the reference simulation within 0.02 of each monthly mean; batteries `tools/test/mutate_scs273_*.py`, 58 mutants; full suite 3812 assertions, 0 failed, 93 files.
 - [ ] Do not release this alone: with part A only, summer crops (maize, soybean, sunflower, potato) lose 26 to 29% in a normal year. It ships with parts B and C of the water model and the stress calibration.
 - [~] Not proved: in game (owed), multiplayer, a southern map.
+
+## 2026-12-03: drought windows on stem extension to grain fill (#251)
+
+- [x] A drought in late spring and early summer now costs cereal yield, and a drought in July and August costs soybean and sunflower yield. Autumn wheat, barley and canola no longer take drought stress in winter, and oat and sorghum no longer take it when ripe.
+- [x] The changed windows are spans of growth-state names, resolved to the numbers of the loaded fruit type, so a map that renumbers or skips states still meets them. A fruit type without the names uses the base-game numbers, with one log line.
+- [x] Tests: new bar `SCS-251-drought_windows_spec_test.lua`, 40 of 40; battery `tools/test/mutate_scs251_drought_windows.py`, 13 of 13 killed; full suite 3533 assertions, 0 failed, 87 files, on development with #266 and #267.
+- [x] In game (FS25 1.25.1.0, single player, real growth from a direct-seeding call in early autumn to mid summer, moisture held at 0.10 for the test): 10 of 10 checks pass on this build; development with #266 and #267 fails the 6 window checks.
+- [~] Not proved: multiplayer; a map with other state names (the fallback is tested offline only).
+- [~] Not changed: rice (its paddy water is the engine's own; its window still holds its ripe state), sugar beet, pea, the vegetables, grass, forage crops, poplar, long-grain rice.
