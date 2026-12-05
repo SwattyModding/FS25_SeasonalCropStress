@@ -235,3 +235,9 @@ Issue #69 was the GitHub tracker for the v1.2.0 gaps. Every track is compared wi
 - [x] In game (FS25 1.25.1.0, single player, real growth from a direct-seeding call in early autumn to mid summer, moisture held at 0.10 for the test): 10 of 10 checks pass on this build; development with #266 and #267 fails the 6 window checks.
 - [~] Not proved: multiplayer; a map with other state names (the fallback is tested offline only).
 - [~] Not changed: rice (its paddy water is the engine's own; its window still holds its ripe state), sugar beet, pea, the vegetables, grass, forage crops, poplar, long-grain rice.
+
+## 2026-12-05: stress resets when a crop is cut back (#257, R-88)
+
+- [x] A harvest or a later cut takes the crop to an earlier growth state. The hourly accrual now remembers the last growth state per field and clears the stress of the cut crop when the state goes back, so it does not carry into the regrowth or across later cuts of forage. The cutter hook is left alone: one harvest makes many passes, and resetting there would cut only the first.
+- [x] Tests: a production-entry bar covers a normal hour, a cutback, a second cutback, bare ground and the explicit reset helper. Reverting the memory fails the cutback rows.
+- The in-game check is the TESTING row for this PR.
