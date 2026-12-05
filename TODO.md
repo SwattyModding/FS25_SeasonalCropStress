@@ -227,8 +227,8 @@
 - [~] Owed: multiplayer client check.
 - [ ] Follow-ups: rice, long-grain rice, millet and sugarcane windows (rice and its ripe state 5; paddy water); spinach window holds state 1 (invisible); the Crop Consultant and the FarmTablet irrigation app do not read the window.
 
-## 2026-12-05: stress resets when a crop is cut back (#257, R-88)
+## 2026-12-05: stress resets when the next crop or regrowth starts (#257, R-88)
 
 - [x] src/CropStressModifier.lua: lastGrowthState per field, set on every accrual, cleared with the crop and growth state on no crop and on resetStress.
-- [x] A growth state lower than the remembered one clears fieldStress before the window check.
+- [x] A growth state lower than the remembered one clears fieldStress before the window check. A harvest raises the state to the engine's cut state, so the stress stays until the next crop is sown or the regrowth starts.
 - [~] In game (owed): harvest a dry stressed crop, then sow the same crop on the stubble and on a multi-cut forage field; the next crop must start from zero stress.

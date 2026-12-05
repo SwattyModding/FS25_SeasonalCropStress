@@ -236,8 +236,9 @@ Issue #69 was the GitHub tracker for the v1.2.0 gaps. Every track is compared wi
 - [~] Not proved: multiplayer; a map with other state names (the fallback is tested offline only).
 - [~] Not changed: rice (its paddy water is the engine's own; its window still holds its ripe state), sugar beet, pea, the vegetables, grass, forage crops, poplar, long-grain rice.
 
-## 2026-12-05: stress resets when a crop is cut back (#257, R-88)
+## 2026-12-05: stress resets when the next crop or regrowth starts (#257, R-88)
 
-- [x] A harvest or a later cut takes the crop to an earlier growth state. The hourly accrual now remembers the last growth state per field and clears the stress of the cut crop when the state goes back, so it does not carry into the regrowth or across later cuts of forage. The cutter hook is left alone: one harvest makes many passes, and resetting there would cut only the first.
-- [x] Tests: a production-entry bar covers a normal hour, a cutback, a second cutback, bare ground and the explicit reset helper. Reverting the memory fails the cutback rows.
+- [x] The engine's cut states sit above the growing states (maize: growing 1 to 7, cut 9 and 10; grass: growing 1 to 4, cut 5), so a harvest raises the growth state. The stress is kept while the cut crop stands, because the accrual reads one point of the field and every cutter pass of one harvest must see the same stress.
+- [x] The hourly accrual remembers the last growth state per field and clears the stress when the state goes back down. That is the next crop sown on the stubble, or the regrowth of grass, alfalfa and clover starting, so stress does not carry into either. The cutter hook is left alone: one harvest makes many passes, and resetting there would cut only the first.
+- [x] Tests: a production-entry bar follows the engine's real state sequence for maize (5, 7, cut 10, sown again at 1) and for grass (3, 4, cut 5, regrowth at 2), plus bare ground and the explicit reset helper. Removing the reset fails the restart rows; resetting on any change of state fails the cut-state rows.
 - The in-game check is the TESTING row for this PR.
