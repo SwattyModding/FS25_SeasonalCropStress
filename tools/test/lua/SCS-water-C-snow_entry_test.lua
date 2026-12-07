@@ -370,3 +370,24 @@ group("console", function()
     S273.quiet(function() mgr:consoleSetSnow("x") end)
     T.eq("csSetSnow ignores junk", winter.snowWaterMm, 0)
 end)
+
+group("the HUD line, entered through draw", function()
+    reset(12); winterClock()
+    local hud = mgr.hudOverlay
+    local drawn = {}
+    local realRender, realGui = renderText, g_gui
+    for _, n in ipairs({ "setOverlayColor", "renderOverlay", "setTextColor", "setTextBold", "setTextAlignment" }) do
+        _G[n] = _G[n] or function() end
+    end
+    RenderText = RenderText or { ALIGN_LEFT = 1, ALIGN_CENTER = 2, ALIGN_RIGHT = 3 }
+    renderText = function(_, _, _, text) drawn[#drawn + 1] = tostring(text) end
+    g_gui = nil
+    hud.isVisible, hud.fillOverlay, hud.displayRows = true, hud.fillOverlay or 1, {}
+    hud.selectedFieldId = nil
+    local ok, err = pcall(hud.draw, hud)
+    renderText, g_gui = realRender, realGui
+    T.ok("HUD draw runs", ok, tostring(err))
+    local seen = false
+    for _, t in ipairs(drawn) do if t:find("Snow water 12 mm", 1, true) then seen = true end end
+    T.ok("HUD with no field rows still shows the snow water", seen, table.concat(drawn, " | "))
+end)

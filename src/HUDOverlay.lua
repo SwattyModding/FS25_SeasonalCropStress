@@ -1077,6 +1077,18 @@ function HUDOverlay:draw()
         renderOverlay(self.fillOverlay, px + panelW - ehW / 2, ehY, ehW, ehH)
     end
 
+    -- Part C: snow water and frozen ground, on a strip above the panel (also
+    -- with no field rows: it is the map's state).
+    local winterText = self.manager ~= nil and type(self.manager.getWinterStatusText) == "function"
+        and self.manager:getWinterStatusText() or nil
+    if winterText ~= nil then
+        local th = HUDOverlay.TEXT_SIZE * s
+        setOverlayColor(self.fillOverlay, 0, 0, 0, 0.6)
+        renderOverlay(self.fillOverlay, px, py + panelH, panelW, th + pad)
+        setTextColor(unpack(HUDOverlay.COLOR_HEADER_TEXT))
+        renderText(px + pad, py + panelH + pad * 0.6, th, winterText)
+    end
+
     -- Empty state
     if showEmpty then
         setTextColor(unpack(HUDOverlay.COLOR_DIM_TEXT))
@@ -1101,15 +1113,6 @@ function HUDOverlay:draw()
         end
 
         self:drawFieldRow(row, px, rowY, s)
-    end
-
-    -- Part C: snow water and frozen ground, on a strip above the panel.
-    if self.winterText ~= nil then
-        local th = HUDOverlay.TEXT_SIZE * s
-        setOverlayColor(self.fillOverlay, 0, 0, 0, 0.6)
-        renderOverlay(self.fillOverlay, px, py + panelH, panelW, th + pad)
-        setTextColor(unpack(HUDOverlay.COLOR_HEADER_TEXT))
-        renderText(px + pad, py + panelH + pad * 0.6, th, self.winterText)
     end
 
     -- Footer hint.
@@ -1657,11 +1660,8 @@ end
 --- of NN mm" (top layer plus, for a deep-rooted crop, the lower layer), from
 --- getFieldWater. nil with no selection or no value (switched off, no reading).
 function HUDOverlay:refreshRootZoneText()
-    self.rootZoneText, self.winterText = nil, nil
+    self.rootZoneText = nil
     local mgr = self.manager
-    if mgr ~= nil and type(mgr.getWinterStatusText) == "function" then
-        self.winterText = mgr:getWinterStatusText()
-    end
     if self.selectedFieldId == nil or mgr == nil or type(mgr.getFieldWater) ~= "function" then return end
     local fw = mgr:getFieldWater(self.selectedFieldId)
     if fw == nil or type(fw.rootZoneMm) ~= "number" or type(fw.rootZoneTawMm) ~= "number" then return end
