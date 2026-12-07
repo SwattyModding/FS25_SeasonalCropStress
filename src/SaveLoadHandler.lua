@@ -476,8 +476,8 @@ function SaveLoadHandler:loadFromXMLFile(xmlFile)
         snap.fields[fieldId] = {
             moisture   = (hasKey(key .. "#moisture") ~= false) and getFloat(key .. "#moisture", nil) or nil,
             stress     = getFloat(key .. "#stress",   0.0),
-            tp         = getFloat(key .. "#tp", nil),             -- part D
-            d          = getFloat(key .. "#d", nil),
+            tp         = (hasKey(key .. "#tp") ~= false) and getFloat(key .. "#tp", nil) or nil,   -- part D
+            d          = (hasKey(key .. "#d") ~= false) and getFloat(key .. "#d", nil) or nil,
             forced     = getBool(key .. "#forced", false) == true or nil,
             soilType   = getString(key .. "#soilType", nil),
             cells      = getString(key .. "#cells", nil),
@@ -1629,6 +1629,10 @@ function SaveLoadHandler:restoreMissionWater(ctx)
     -- RSF-F245/F247: clear the per-load record, restored values and carrier record.
     if type(soil.beginRestoreRecord) == "function" then soil:beginRestoreRecord() end
 
+    -- Part D: whether the loaded save is a millimetre-model save, read on every
+    -- staged surface, as the one-time old-water-model reset reads it.
+    local mmSave = self:getLoadedWaterModel() == SaveLoadHandler.WATER_MODEL
+
     -- 1. Compact fallback rows load first (cells as migration evidence, scalar,
     --    stress, soil type, field-wide carry). Rows absent from the current map
     --    population are ignored and logged, never attached to another field.
@@ -1648,7 +1652,7 @@ function SaveLoadHandler:restoreMissionWater(ctx)
             end
             if stressModifier ~= nil and stressModifier.fieldStress ~= nil then
                 stressModifier.fieldStress[fieldId] = clamp01(f.stress or 0.0)
-                if SaveLoadHandler.restoreDroughtRow(stressModifier, fieldId, f, snap.waterModel == SaveLoadHandler.WATER_MODEL) then
+                if SaveLoadHandler.restoreDroughtRow(stressModifier, fieldId, f, mmSave) then
                     result.droughtSeeded = (result.droughtSeeded or 0) + 1
                 end
             end
