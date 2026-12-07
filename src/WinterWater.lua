@@ -110,15 +110,22 @@ end
 
 --- One game hour (`f` real hours) of one sky, in steps of at most one real
 --- hour, so the pack that insulates and melts is the same at every month length.
---- Returns rain mm, melt mm.
+--- Returns rain mm, melt mm, then the parts of each that fell on open (not
+--- frozen) ground, then the share of the hour the ground was frozen.
 function WinterWater:gameHour(snowScale, tempC, f)
     local n = math.max(1, math.ceil(f - 1e-9))
-    local rain, melt = 0, 0
+    local rain, melt, openRain, openMelt, shut = 0, 0, 0, 0, 0
     for _ = 1, n do
-        rain = rain + self:addPrecipitation(snowScale, tempC, f / n)
-        melt = melt + self:step(tempC, f / n)
+        local r = self:addPrecipitation(snowScale, tempC, f / n)
+        local m = self:step(tempC, f / n)
+        rain, melt = rain + r, melt + m
+        if self.frostIndex > WinterWater.FROZEN_ABOVE then
+            shut = shut + 1
+        else
+            openRain, openMelt = openRain + r, openMelt + m
+        end
     end
-    return rain, melt
+    return rain, melt, openRain, openMelt, shut / n
 end
 
 -- ============================================================
@@ -206,7 +213,7 @@ end
 -- ============================================================
 
 --- A copy of the engine's forecast slots: { start, stop (absolute game hours),
---- scale }. nil when there are none to read.
+--- scale, tMin, tMax (the slot's own temperature range) }. nil when there are none to read.
 function WinterWater.snapshotForecast()
     local weather = engineWeather()
     if weather == nil or type(weather.forecastItems) ~= "table" then return nil end
@@ -224,6 +231,8 @@ function WinterWater.snapshotForecast()
                     start = start,
                     stop = start + it.duration / 3600000,
                     scale = type(variation.rain) == "table" and tonumber(variation.rain.snowfallScale) or 0,
+                    tMin = tonumber(variation.minTemperature),
+                    tMax = tonumber(variation.maxTemperature),
                 }
             end
         end
@@ -231,10 +240,10 @@ function WinterWater.snapshotForecast()
     return (#out > 0) and out or nil
 end
 
-local function scaleAt(slots, absHour)
+local function slotAt(slots, absHour)
     if slots == nil then return nil end
     for _, s in ipairs(slots) do
-        if absHour >= s.start and absHour < s.stop then return s.scale end
+        if absHour >= s.start and absHour < s.stop then return s end
     end
     return nil
 end
@@ -244,11 +253,14 @@ end
 -- ============================================================
 
 --- One live SCS tick of `hours` game hours. Returns what part B needs:
---- { rainMm, meltMm, snowCover, frozen }.
+--- { rainMm, meltMm (water on open ground), shutMm (water that met frozen
+---   ground), shutShare (share of the span frozen), rainShare (share of the
+---   span without forecast snow, for part A's rain), snowCover, frozen }.
 --- A one-hour tick reads the current sky. A longer one (sleep, time skip) holds
---- one sky reading, so each hour takes its temperature from the day curve and
---- its snow from the forecast slots cached at the last one-hour tick (then the
---- live slots, then the season's mean share).
+--- one sky reading, so each hour takes its snow and its temperature range from
+--- the forecast slots cached at the last one-hour tick (then the live slots),
+--- on the day curve. An hour no slot covers takes the current window and the
+--- season's mean snow share.
 function WinterWater:tick(wi, hours, f)
     hours = math.max(1, math.floor(hours or 1))
     local _, env = engineWeather()
@@ -262,7 +274,8 @@ function WinterWater:tick(wi, hours, f)
         stats = self:getSeasonStats(wi:getSeasonOfPeriod())
     end
 
-    local rainMm, meltMm, waterMm, tempSum = 0, 0, 0, 0
+    local rainMm, meltMm, openRainMm, openMeltMm, waterMm, tempSum = 0, 0, 0, 0, 0, 0
+    local shutSum, coveredHours, snowHours = 0, 0, 0
     for j = 1, hours do
         local scale, temp
         if hours == 1 then
@@ -270,15 +283,20 @@ function WinterWater:tick(wi, hours, f)
             temp = finite(wi.currentTemp) and wi.currentTemp or (tMin + tMax) / 2
         else
             local abs = endHour - (hours - j + 1)
-            temp = WinterWater.dayCurveTemp(tMin, tMax, abs % 24)
-            scale = scaleAt(self.forecastCache, abs + 0.5) or scaleAt(live, abs + 0.5)
-                or (stats ~= nil and stats.scaleMean) or 0
+            local slot = slotAt(self.forecastCache, abs + 0.5) or slotAt(live, abs + 0.5)
+            local lo, hi = tMin, tMax
+            if slot ~= nil and slot.tMin ~= nil and slot.tMax ~= nil then lo, hi = slot.tMin, slot.tMax end
+            temp = WinterWater.dayCurveTemp(lo, hi, abs % 24)
+            if slot ~= nil then scale = slot.scale else scale = (stats ~= nil and stats.scaleMean) or 0 end
+            snowHours = snowHours + math.max(0, math.min(1, scale))
         end
         waterMm = waterMm + WinterWater.SNOW_MM_PER_REAL_HOUR * scale * f
         tempSum = tempSum + temp
-        local rain, melt = self:gameHour(scale, temp, f)
-        rainMm = rainMm + rain
-        meltMm = meltMm + melt
+        local rain, melt, openRain, openMelt, shut = self:gameHour(scale, temp, f)
+        rainMm, meltMm = rainMm + rain, meltMm + melt
+        openRainMm, openMeltMm = openRainMm + openRain, openMeltMm + openMelt
+        shutSum = shutSum + shut
+        if self:isCovered() then coveredHours = coveredHours + 1 end
         self.lastHourMeltMm = melt
     end
     self.lastTickMeltMm = meltMm
@@ -290,7 +308,11 @@ function WinterWater:tick(wi, hours, f)
             .. "F %.1f, frozen %s (%dh, f=%.2f)", waterMm, tempSum / hours, rainMm, self.snowWaterMm, meltMm,
             self.frostIndex, tostring(self:isFrozen()), hours, f))
     end
-    return { rainMm = rainMm, meltMm = meltMm, snowCover = self:isCovered(), frozen = self:isFrozen() }
+    local shutShare = shutSum / hours
+    return { rainMm = openRainMm, meltMm = openMeltMm,
+             shutMm = (rainMm - openRainMm) + (meltMm - openMeltMm),
+             shutShare = shutShare, rainShare = 1 - snowHours / hours,
+             snowCover = coveredHours * 2 > hours, frozen = shutShare > 1 - 1e-9 }
 end
 
 -- ============================================================

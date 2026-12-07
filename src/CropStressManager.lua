@@ -1965,8 +1965,14 @@ function CropStressManager:getFrostIndex()
     return w.frostIndex
 end
 
---- The HUD and PDA line for the winter state, or nil when there is nothing to say.
+--- The winter state as one PDA line, or nil when there is nothing to say.
 function CropStressManager:getWinterStatusText()
+    local lines = self:getWinterStatusLines()
+    return lines ~= nil and table.concat(lines, "  -  ") or nil
+end
+
+--- The same facts one by one (the narrow HUD panel draws each on its own line).
+function CropStressManager:getWinterStatusLines()
     local w = self:_shownWinter()
     if w == nil then return nil end
     local function tr(key, fallback)
@@ -1985,7 +1991,7 @@ function CropStressManager:getWinterStatusText()
         parts[#parts + 1] = tr("cs_winter_refilling", "Soil refilling from snow melt")
     end
     if #parts == 0 then return nil end
-    return table.concat(parts, "  -  ")
+    return parts
 end
 
 function CropStressManager:consoleSetSnow(mmStr)

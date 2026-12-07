@@ -1079,14 +1079,17 @@ function HUDOverlay:draw()
 
     -- Part C: snow water and frozen ground, on a strip above the panel (also
     -- with no field rows: it is the map's state).
-    local winterText = self.manager ~= nil and type(self.manager.getWinterStatusText) == "function"
-        and self.manager:getWinterStatusText() or nil
-    if winterText ~= nil then
+    local winterLines = self.manager ~= nil and type(self.manager.getWinterStatusLines) == "function"
+        and self.manager:getWinterStatusLines() or nil
+    if winterLines ~= nil then
         local th = HUDOverlay.TEXT_SIZE * s
+        local lineH = th + pad * 0.5
         setOverlayColor(self.fillOverlay, 0, 0, 0, 0.6)
-        renderOverlay(self.fillOverlay, px, py + panelH, panelW, th + pad)
+        renderOverlay(self.fillOverlay, px, py + panelH, panelW, #winterLines * lineH + pad * 0.5)
         setTextColor(unpack(HUDOverlay.COLOR_HEADER_TEXT))
-        renderText(px + pad, py + panelH + pad * 0.6, th, winterText)
+        for i, line in ipairs(winterLines) do
+            renderText(px + pad, py + panelH + pad * 0.6 + (#winterLines - i) * lineH, th, line)
+        end
     end
 
     -- Empty state

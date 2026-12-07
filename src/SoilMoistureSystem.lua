@@ -1128,7 +1128,14 @@ function SoilMoistureSystem:hourlyUpdate(weather, elapsedHours, rainHours, posit
     local winterCovered = winter.snowCover == true
     local winterFrozen = winter.frozen == true
     local winterMeltMm = math.max(0, tonumber(winter.meltMm) or 0)
-    rainMm = rainMm + math.max(0, tonumber(winter.rainMm) or 0)
+    -- Part C: in a time skip, hours with forecast snow brought no rain; and the
+    -- share of the span the ground was frozen sends rain and field-wide
+    -- irrigation to runoff (all of it when the whole span was frozen: col.frozen).
+    rainMm = rainMm * math.max(0, math.min(1, tonumber(winter.rainShare) or 1))
+    local shutShare = (not winterFrozen) and math.max(0, math.min(1, tonumber(winter.shutShare) or 0)) or 0
+    local shutMm = math.max(0, tonumber(winter.shutMm) or 0)
+    local shutRainMm = rainMm * shutShare
+    rainMm = rainMm - shutRainMm + math.max(0, tonumber(winter.rainMm) or 0)
 
     -- currentHour is a direct property on the environment object, not a method call
     local env     = g_currentMission and g_currentMission.environment
@@ -1213,6 +1220,8 @@ function SoilMoistureSystem:hourlyUpdate(weather, elapsedHours, rainHours, posit
             local dripRate = math.min(gainRate, self.irrigationGainsDrip[fieldId] or 0)
             irrigWetMm = IrrigationManager.applicationMm(gainRate - dripRate, hours, f)
         end
+        local shutFieldMm = shutMm + shutRainMm + irrigMm * shutShare
+        irrigMm, irrigWetMm = irrigMm * (1 - shutShare), irrigWetMm * (1 - shutShare)
         local inMm = rainMm + irrigMm + winterMeltMm
 
         -- RSF-F245: a field with no current value publishes nil, never a number.
@@ -1317,7 +1326,7 @@ function SoilMoistureSystem:hourlyUpdate(weather, elapsedHours, rainHours, posit
                 data.lastTp, data.lastTa = 0.0, 0.0
             end
             -- Part C: plus the irrigation the frozen gate turned away since the last hour.
-            runoffMm = runoffMm + (self.frozenRunoff[fieldId] or 0)
+            runoffMm = runoffMm + shutFieldMm + (self.frozenRunoff[fieldId] or 0)
             self.frozenRunoff[fieldId] = nil
             data.lastE, data.lastDrainOut, data.lastRunoff = eTaken, drainOut, runoffMm
         else
@@ -1379,7 +1388,8 @@ function SoilMoistureSystem:hourlyUpdate(weather, elapsedHours, rainHours, posit
                 data.lowerMm or 0, WaterBalance.lowerTawMm(soil), crop.deep and " (drawn)" or "",
                 prevMoisture * 100, agg * 100, f, hours, data.cellCount or 0,
                 winterCovered and ", snow" or "",
-                winterFrozen and string.format(", frozen, runoff %.2f mm", data.lastRunoff or 0) or ""
+                (winterFrozen or shutFieldMm > 0 or (data.lastRunoff or 0) > 0)
+                    and string.format("%s, runoff %.2f mm", winterFrozen and ", frozen" or "", data.lastRunoff or 0) or ""
             ))
         end
     end

@@ -831,6 +831,8 @@ function WeatherIntegration:getMoistureForecast(fieldId, days)
         seasonRainMm = rainPerRainHour * baseRainProb
     elseif seasonWetShare ~= nil and seasonWetShare > 0 then
         rainPerRainHour = seasonRainMm / seasonWetShare
+    else
+        rainPerRainHour = 0   -- a season with no rain slots rains no water
     end
 
     -- Irrigation contribution (assumes currently active systems keep running):

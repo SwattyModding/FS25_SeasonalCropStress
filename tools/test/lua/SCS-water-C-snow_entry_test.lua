@@ -106,7 +106,9 @@ group("c19 every irrigation path on frozen ground", function()
     soil:applyWaterAtCell(7, 150, 150, 20)
     T.ok("c19 SCS switched off: no gate", topMm() > before)
     mgr.settings.enabled = true
+    S273.quiet(function() mgr.irrigationManager:deactivateSystem(50) end)
     mgr.irrigationManager.systems[50] = nil
+    T.eq("c19 cleanup: no field-wide water left", soil.irrigationGains[7] or 0, 0)
 end)
 
 group("c18 the heat-wave simulation", function()
@@ -390,4 +392,94 @@ group("the HUD line, entered through draw", function()
     local seen = false
     for _, t in ipairs(drawn) do if t:find("Snow water 12 mm", 1, true) then seen = true end end
     T.ok("HUD with no field rows still shows the snow water", seen, table.concat(drawn, " | "))
+end)
+
+-- A forecast with a window per slot: { hours, snow scale, tMin, tMax }.
+local function forecastT(slots)
+    forecast(slots)
+    for i, it in ipairs(env.weather.forecastItems) do
+        local v = env.weather:getForecastInstanceVariation(it)
+        v.minTemperature, v.maxTemperature = slots[i][3], slots[i][4]
+    end
+end
+
+group("review 1: a skip that thaws and refreezes splits its water by the hour", function()
+    -- 12 mild hours thaw the ground (their melt soaks in), 12 hard hours refreeze it.
+    local function setup()
+        reset(40, 57); S273.setClock(11, 1, 0, 1); setTop(40)
+        forecastT({ { 3, nil, 8, 8 }, { 6, nil, -20, -20 } })
+    end
+    setup(); sky(-20, -20, -20)
+    winter.forecastCache = WinterWater.snapshotForecast()
+    S273.tick(9)
+    local melt = winter.lastTickMeltMm
+    T.ok("review 1: the mild hours melted", melt > 5)
+    T.ok("review 1: frozen again at the end", winter:isFrozen())
+    T.ok(string.format("review 1: the thawed hours' melt soaked in (%.1f mm of %.1f)", topMm() - 40, melt),
+        topMm() - 40 > 0.5 * melt)
+end)
+
+group("review 1: a skip mostly thawed keeps the water of its frozen hours out", function()
+    reset(400, 57); S273.setClock(11, 1, 0, 1); setTop(40); sky(8, 8, 8)
+    forecastT({ { 12, nil, 8, 8 } })
+    winter.forecastCache = WinterWater.snapshotForecast()
+    S273.tick(9)
+    T.ok("review 1: thawed at the end", not winter:isFrozen())
+    local melt = winter.lastTickMeltMm
+    T.ok("review 1: the first frozen hour ran off", d7().lastRunoff > 0)
+    T.near("review 1: melt = soaked in + runoff", topMm() - 40 + d7().lowerMm - 30 + d7().lastRunoff + d7().lastDrainOut, melt, 1.0)
+end)
+
+group("review 2: each skipped hour takes its slot's temperatures", function()
+    reset(); S273.setClock(11, 1, 0, 1)
+    forecastT({ { 6, 1, -8, -8 }, { 6, nil, 10, 10 } })
+    winter.forecastCache = WinterWater.snapshotForecast()
+    sky(10, 10, 10)                                  -- the sky the player wakes to
+    S273.tick(6)
+    local f = W.timeFactor(1)
+    T.near("review 2: six snow hours at -8 C stayed snow", winter.snowWaterMm, 6 * (0.34 * f - 0.4 * f / 24), 0.5)
+    T.eq("review 2: nothing melted", winter.lastTickMeltMm, 0)
+end)
+
+group("review 3: a skip past forecast snow that ends in rain counts rain once", function()
+    local function run(snowHours)
+        reset(); S273.setClock(11, 1, 0, 1); setTop(20)
+        forecastT({ { snowHours, 1, 5, 5 }, { 20, nil, 5, 5 } })
+        winter.forecastCache = WinterWater.snapshotForecast()
+        sky(5, 5, 5, 0, 0.2)                          -- raining when the player wakes
+        S273.tick(6)
+        return topMm() - 20 + d7().lowerMm - 30 + d7().lastDrainOut + d7().lastE + d7().lastTa
+    end
+    local f = W.timeFactor(1)
+    local rainOnly, half = run(0), run(3)
+    T.ok("review 3: rain without snow hours", rainOnly > 0)
+    T.near("review 3: three snow hours replace three rain hours", half, rainOnly * 0.5 + 3 * 0.34 * f, 1.0)
+end)
+
+group("review 4: no rain slots, no invented rain on forecast days 1-2", function()
+    reset(); winterClock(30); sky(-2, -2, -2)
+    local dry = { { weight = 1, variations = { { weight = 1, minHours = 2, maxHours = 2, minTemperature = -2, maxTemperature = -2 } } } }
+    env.weather.weatherObjects = { dry, dry, dry, dry }
+    env.cloudUpdater = { getCloudCoverage = function() return 1.0 end }
+    winter.seasonStats, mgr.weatherIntegration.seasonWindows = {}, nil
+    mgr.weatherIntegration.isRaining, mgr.weatherIntegration.rainMmPerRealHour = false, 0
+    setTop(40)
+    local fc = mgr.weatherIntegration:getMoistureForecast(7, 3)
+    T.ok("review 4: day 1 adds no water", W.valueToMm(fc[1], LOAM) <= 40 + 1e-6, tostring(W.valueToMm(fc[1], LOAM)))
+    env.cloudUpdater, env.weather.weatherObjects = nil, nil
+    winter.seasonStats, mgr.weatherIntegration.seasonWindows = {}, nil
+end)
+
+group("review 6: the HUD puts each winter fact on its own line", function()
+    reset(12, 57); winterClock()
+    local lines = mgr:getWinterStatusLines()
+    T.eq("two lines", lines and #lines, 2)
+    local hud, drawn = mgr.hudOverlay, {}
+    local realRender, realGui = renderText, g_gui
+    renderText = function(_, _, _, text) drawn[tostring(text)] = true end
+    g_gui = nil
+    hud.isVisible, hud.displayRows, hud.selectedFieldId = true, {}, nil
+    pcall(hud.draw, hud)
+    renderText, g_gui = realRender, realGui
+    T.ok("HUD drew them separately", lines ~= nil and drawn[lines[1]] == true and drawn[lines[2] or ""] == true)
 end)
