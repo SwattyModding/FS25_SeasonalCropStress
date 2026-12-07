@@ -1103,6 +1103,15 @@ function HUDOverlay:draw()
         self:drawFieldRow(row, px, rowY, s)
     end
 
+    -- Part C: snow water and frozen ground, on a strip above the panel.
+    if self.winterText ~= nil then
+        local th = HUDOverlay.TEXT_SIZE * s
+        setOverlayColor(self.fillOverlay, 0, 0, 0, 0.6)
+        renderOverlay(self.fillOverlay, px, py + panelH, panelW, th + pad)
+        setTextColor(unpack(HUDOverlay.COLOR_HEADER_TEXT))
+        renderText(px + pad, py + panelH + pad * 0.6, th, self.winterText)
+    end
+
     -- Footer hint.
     -- BUILD 05:40 (PB-H02): the "Shift+H" strings are GONE - that chord was a stale
     -- fiction from before Rule 1 stripped the defaults, so the footer lied the moment
@@ -1648,8 +1657,11 @@ end
 --- of NN mm" (top layer plus, for a deep-rooted crop, the lower layer), from
 --- getFieldWater. nil with no selection or no value (switched off, no reading).
 function HUDOverlay:refreshRootZoneText()
-    self.rootZoneText = nil
+    self.rootZoneText, self.winterText = nil, nil
     local mgr = self.manager
+    if mgr ~= nil and type(mgr.getWinterStatusText) == "function" then
+        self.winterText = mgr:getWinterStatusText()
+    end
     if self.selectedFieldId == nil or mgr == nil or type(mgr.getFieldWater) ~= "function" then return end
     local fw = mgr:getFieldWater(self.selectedFieldId)
     if fw == nil or type(fw.rootZoneMm) ~= "number" or type(fw.rootZoneTawMm) ~= "number" then return end
