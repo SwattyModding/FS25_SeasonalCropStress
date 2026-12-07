@@ -1667,8 +1667,9 @@ function SoilMoistureSystem:_writeFieldMoisture(fieldId, newValue)
     return newValue
 end
 
--- Force-set moisture (debug console + SprayerIntegration). Field-level keeps
--- today's signature; the sprayer per-cell path calls _writeCell directly.
+-- Force-set moisture (debug console). Field-level keeps today's signature; the
+-- sprayer writes per cell through spreadLitres (SoilMoistureSpread.lua), which
+-- calls applyWaterAtCell.
 function SoilMoistureSystem:setMoisture(fieldId, value)
     if self.fieldData[fieldId] ~= nil then
         -- SCS-039 v2.1 (Iris fix 2): the receipt is the write result, so a

@@ -11,8 +11,9 @@
 -- the SAME certified door (SoilMoistureSystem:applyWaterAtCell), one write per
 -- cell. No second moisture store, no ported Sherman simulation, no densmap writes.
 --
--- Authority: server only. Clients read moisture through the normal Esc/HUD path
--- after the existing dirty/sync tick, exactly like the sprayer and Irrigate Now.
+-- Authority: server only, the same as the sprayer path. With NetworkSync, clients
+-- get the field values at its next 1 Hz batch (markFieldDirty); without it, at the
+-- next hourly broadcast. Client cells stay as they were when the client joined.
 -- ============================================================
 
 IrrigatorSectorIntegration = IrrigatorSectorIntegration or {}
