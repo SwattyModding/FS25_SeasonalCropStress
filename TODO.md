@@ -207,3 +207,15 @@
 - [x] In game: the water-loss A/B 8 of 8 (development 5 of 8); one season on owned field 43 (real planter, real growth): 12 of 12 set-up, live-read and Kcb checks pass.
 - [~] Owed: a multiplayer client check.
 - [ ] Known limits: one sample point per field (the live read); the forecast uses the crop and the stage of today for all days.
+
+## 2026-12-07: field water in millimetres (#273, part A of #261)
+
+- [x] `src/WaterBalance.lua` (new, sourced before `WeatherIntegration.lua`): soil water, value and mm, f = (365.25 / 12) / daysPerPeriod, day of year by hemisphere, FAO-56 eq. 21 and 28 radiation over a tick's span, `referenceEt` (Hargreaves; hourly Penman-Monteith when humidity and wind are given), rain, drainage, the value map bands.
+- [x] `SoilMoistureSystem:hourlyUpdate` in mm (scalar, cells, map bands with the floor at raw 1); `applyWaterAtCell` takes mm; `settleDaily` per real day in mm; the absorption cap in mm per real hour x f.
+- [x] `WeatherIntegration`: rain in mm, the day window with its fallbacks, `getSpanReferenceEt`, the forecast on the season's weather objects; `getHourlyEvapMultiplier` and the VPD term removed.
+- [x] `IrrigationManager:getApplicationMm` at every read site; cost, finite draw and refill x f; Irrigate Now charged; `CropStressManager:getFieldWater`; the `waterModel="mm1"` save attribute and the one reset.
+- [x] The evapotranspiration setting removed (panel, SettingsHub, sync, saved settings, help); help texts for the mm model.
+- [ ] The HUD and PDA still show the published percentage only; showing mm on them is not done (layout and wording to decide).
+- [ ] The rain key counts its own modelled mm (5 per game hour at full scale), not the soil's rain mm.
+- [ ] The sprayer and Rainstar paths still have their own defects (the sprayer hook, the Rainstar writes each cell more than once); this change converts only their unit.
+- [~] Owed: in game; multiplayer.
