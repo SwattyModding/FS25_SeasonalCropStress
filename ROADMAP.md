@@ -250,3 +250,10 @@ Issue #69 was the GitHub tracker for the v1.2.0 gaps. Every track is compared wi
 - [x] Max Yield Loss is a ceiling only. Difficulty and world events act on each hour's shortfall. Nothing builds while growth is disabled. Rice takes no loss of this kind (paddy crop).
 - [x] Inside a crop's window the consultant alert follows Ks (WARNING below 1, CRITICAL below 0.5). The Critical Threshold setting now sets the soil-water alerts outside the window only.
 - [ ] Do not release this without parts A to C. Not proved in game. Market Dynamics must read the loss, not fieldStress, before release (spec D section 8).
+
+## 2026-12-07: mission and NPC land take no drought stress or yield cut (#263, R-87, R-99)
+
+- [x] A farmland with no owning farm cannot be irrigated, so it neither accrues drought stress nor takes the harvest drought yield cut. The engine stores such land as farm 0, not as a missing entry, so the manager ownership helper reads g_farmlandManager.farmlandMapping and asks for a farm id above 0. The gate runs in both the hourly accrual and the harvest wrapper. Land that any farm owns, the local one or another, is unchanged. The gate sits on the drought paths only; heat and frost are not part of it.
+- [x] Stress a field was holding when it stopped being owned (sold, or a farm deleted) is cleared on the next hour, so the PDA, the yield getter and a later buy-back agree.
+- [x] Tests: new bar `SCS-263-land_ownership_entry_test.lua`, 22 assertions, through main.lua's real entry. The stress rows go through the stress modifier's hourly update and the manager's hourly tick, the harvest rows through the wrapped Cutter.processCutterArea. Three fields: one owned by the local farm, one by farm 2, one stored as 0. Five mutants of the production code are each killed: the helper reading any non-nil as owned, the helper reading only the local farm, no clearing, no accrual gate, no harvest gate.
+- The in-game check is the TESTING row for this PR.

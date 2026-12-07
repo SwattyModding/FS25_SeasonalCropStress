@@ -240,3 +240,10 @@
 - [x] `src/SaveLoadHandler.lua`: `tp`, `d`, `forced` on the XML rows and the StateLedger table; a millimetre save without them keeps its shown loss as a 100 mm window.
 - [x] `src/CropConsultant.lua`: in-window alerts from Ks; `src/ui/CsRfPdaGuest.lua`: display threshold 0.8 x (1 - p) before any part B value; settings panel: Critical Threshold under "Soil Water Alerts"; English help texts.
 - [ ] Owed: in game (`tests/FS25_SeasonalCropStress-water-D` in sw-suite); translations other than English still describe the old accrual; Market Dynamics contract change.
+
+## 2026-12-07: mission and NPC land take no drought stress or yield cut (#263, R-87, R-99)
+
+- [x] New isFarmlandPlayerOwned helper in src/CropStressManager.lua, exposed on the manager, reading farmlandMapping with a positive farmId (the engine stores unowned land as 0).
+- [x] src/CropStressModifier.lua: the hourly accrual and the harvest wrapper both return before stress or the yield cut when the farmland has no owning farm. The accrual also clears a stress value the field was holding.
+- [x] Drought paths only: heat and frost (#253) are not gated.
+- [~] In game (owed, TESTING row 658): owned fields still accrue and cut; mission and NPC land do neither, including a harvest on a contract field; a field that is sold loses its stress.
