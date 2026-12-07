@@ -499,3 +499,43 @@ group("review 1: a half-frozen span takes half of part A's rain", function()
     T.near("half-frozen: half the rain soaks in", half, open / 2, 0.02)
     T.near("half-frozen: the other half runs off", runoff, open / 2, 0.02)
 end)
+
+group("frozen ground: the daily settle moves no water between places", function()
+    reset(); S273.setClock(11, 1, 0, 30)
+    local d = d7()
+    local function cells()
+        d.cells, d.cellSum, d.cellCount = {}, 0, 0
+        S273.quiet(function()
+            soil:_writeCell(7, 10, 10, 0.9)
+            soil:_writeCell(7, 11, 10, 0.2)
+        end)
+    end
+    cells(); winter.frostIndex = 57
+    S273.quiet(function() soil:settleDaily(1) end)
+    T.near("level: frozen, the wet cell keeps its water", d.cells[10][10].moisture, 0.9, 1e-9)
+    T.near("level: frozen, the dry cell keeps its water", d.cells[11][10].moisture, 0.2, 1e-9)
+    winter.frostIndex = 0
+    S273.quiet(function() soil:settleDaily(1) end)
+    T.ok("level: thawed, the wet cell gives water", d.cells[10][10].moisture < 0.9 - 1e-6)
+    T.ok("level: thawed, the dry cell takes water", d.cells[11][10].moisture > 0.2 + 1e-6)
+
+    -- The map path: no drain call while frozen, but the field mean is still re-read.
+    local saved = { soil.mapActive, soil._drainFieldOnMap, soil.valueMap, soil._getCompleteFieldPolygons,
+        soil._markAggregateCurrent, d.aggregateDirty }
+    local drains, reads, marks = 0, 0, 0
+    soil.mapActive = function() return true end
+    soil._drainFieldOnMap = function() drains = drains + 1; return true end
+    soil._getCompleteFieldPolygons = function() return { {} } end
+    soil._markAggregateCurrent = function() marks = marks + 1 end
+    soil.valueMap = { readAverageOfPolygon = function() end,
+        readAverageOfPolygons = function() reads = reads + 1; return "OK", 0.5 end }
+    winter.frostIndex = 57
+    S273.quiet(function() soil:settleDaily(1) end)
+    T.eq("level: map, frozen, no drain", drains, 0)
+    T.ok("level: map, frozen, the mean is still re-read", reads > 0 and marks == reads)
+    winter.frostIndex = 0
+    S273.quiet(function() soil:settleDaily(1) end)
+    T.ok("level: map, thawed, drains", drains > 0)
+    soil.mapActive, soil._drainFieldOnMap, soil.valueMap, soil._getCompleteFieldPolygons,
+        soil._markAggregateCurrent, d.aggregateDirty = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+end)

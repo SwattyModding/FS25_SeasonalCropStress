@@ -3152,6 +3152,9 @@ end
 -- ============================================================
 function SoilMoistureSystem:settleDaily(boundariesCrossed)
     local days = math.max(1, boundariesCrossed or 1)
+    -- Part C: no water moves within a field on frozen ground. The state at the
+    -- settle decides for the whole span, and the skipped days are not owed later.
+    local shut = self:_isGroundShut()
 
     -- SCS-039: on the map, the daily settle is also where the field scalar is
     -- RE-DERIVED from the ground rather than trusted. The hourly path keeps it
@@ -3166,7 +3169,7 @@ function SoilMoistureSystem:settleDaily(boundariesCrossed)
         local t0 = (g_currentMission ~= nil and g_currentMission.time) or nil
         local fields, blocks = 0, 0
         for fieldId, d in pairs(self.fieldData) do
-            local drained = self:_drainFieldOnMap(fieldId, days)
+            local drained = not shut and self:_drainFieldOnMap(fieldId, days)
             if drained then
                 fields = fields + 1
                 blocks = blocks + (self._lastFieldBlocks or 0)
@@ -3220,7 +3223,7 @@ function SoilMoistureSystem:settleDaily(boundariesCrossed)
     -- days), so a game month moves a real month of redistribution at every month
     -- length, and it is applied in mm (a cell above field capacity holds more mm
     -- per unit of value than one below).
-    local frac = SoilMoistureSystem.settleFraction(days)
+    local frac = shut and 0 or SoilMoistureSystem.settleFraction(days)
     for fieldId, d in pairs(self.fieldData) do
         -- RSF-F245: after a native fail-closed, no scalar arithmetic for a field
         -- that has no current value.
