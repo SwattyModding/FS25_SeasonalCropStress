@@ -232,3 +232,11 @@
 - [x] src/CropStressModifier.lua: lastGrowthState per field, set on every accrual, cleared with the crop and growth state on no crop and on resetStress.
 - [x] A growth state lower than the remembered one clears fieldStress before the window check. A harvest raises the state to the engine's cut state, so the stress stays until the next crop is sown or the regrowth starts.
 - [~] In game (owed): harvest a dry stressed crop, then sow the same crop on the stubble and on a multi-cut forage field; the next crop must start from zero stress.
+
+## 2026-12-07: drought loss from the transpiration shortfall (part D of #261)
+
+- [x] `src/CropStressModifier.lua`: `ky` per window (FAO-33 stage means, seasonal values, decision D-5 estimates, grass 0.45, rice 0); per-field `sumTp`, `sumD` (Ky x m x (Tp - Ta)), `forced`; `getDroughtLoss`, `refreshStress`, `refreshAll`, `markSumsRestored`, `forceStress`, `clearDrought`, `displayCriticalMoisture`, `isGrowthDisabled`; the cap a ceiling; the moisture term of `_nutrientAvailability` removed.
+- [x] `src/CropStressManager.lua`: a cap change refreshes and pushes (server, after the restore); the restore barrier refreshes; the old-water-model reset clears the sums; `csForceStress` sets the forced flag.
+- [x] `src/SaveLoadHandler.lua`: `tp`, `d`, `forced` on the XML rows and the StateLedger table; a millimetre save without them keeps its shown loss as a 100 mm window.
+- [x] `src/CropConsultant.lua`: in-window alerts from Ks; `src/ui/CsRfPdaGuest.lua`: display threshold 0.8 x (1 - p) before any part B value; settings panel: Critical Threshold under "Soil Water Alerts"; English help texts.
+- [ ] Owed: in game (`tests/FS25_SeasonalCropStress-water-D` in sw-suite); translations other than English still describe the old accrual; Market Dynamics contract change.

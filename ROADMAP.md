@@ -242,3 +242,11 @@ Issue #69 was the GitHub tracker for the v1.2.0 gaps. Every track is compared wi
 - [x] The hourly accrual remembers the last growth state per field and clears the stress when the state goes back down. That is the next crop sown on the stubble, or the regrowth of grass, alfalfa and clover starting, so stress does not carry into either. The cutter hook is left alone: one harvest makes many passes, and resetting there would cut only the first.
 - [x] Tests: a production-entry bar follows the engine's real state sequence for maize (5, 7, cut 10, sown again at 1) and for grass (3, 4, cut 5, regrowth at 2), plus bare ground and the explicit reset helper. Removing the reset fails the restart rows; resetting on any change of state fails the cut-state rows.
 - The in-game check is the TESTING row for this PR.
+
+## 2026-12-07: drought loss from the crop's real water shortfall (part D of #261)
+
+- [x] The drought loss of a crop is now FAO-33's yield response to the water it did not get: Ky of the crop's window times the share of its potential transpiration that the soil did not give during its drought window (part B's Ks). The moisture thresholds, the per-hour rates and the extra drought multiplier below 30% are gone.
+- [x] The loss does not depend on the month length. Later rain or irrigation in the window lowers it; the loss when the window closes stays to the harvest. The first 100 mm of the window count as a full window, so a few dry hours read small.
+- [x] Max Yield Loss is a ceiling only. Difficulty and world events act on each hour's shortfall. Nothing builds while growth is disabled. Rice takes no loss of this kind (paddy crop).
+- [x] Inside a crop's window the consultant alert follows Ks (WARNING below 1, CRITICAL below 0.5). The Critical Threshold setting now sets the soil-water alerts outside the window only.
+- [ ] Do not release this without parts A to C. Not proved in game. Market Dynamics must read the loss, not fieldStress, before release (spec D section 8).

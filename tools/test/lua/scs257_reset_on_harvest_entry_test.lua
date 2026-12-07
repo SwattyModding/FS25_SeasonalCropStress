@@ -49,7 +49,11 @@ mission.fieldManager = nil
 g_server, g_client = { broadcastEvent = function() end }, nil
 
 local mgr
+-- Part D: the hour reads part B's Tp and Ta of the tick. A dry field (moisture
+-- under 0.5 here) gets 0.25 of its 1 mm; a wet one gets all of it.
 local function hour(moisture)
+    local d = mgr.soilSystem.fieldData[7]
+    d.lastTp, d.lastTa = 1.0, (moisture < 0.5) and 0.25 or 1.0
     quiet(function() mgr.stressModifier:processFieldStress(FIELD, 7, moisture, 1) end)
 end
 local function stress() return mgr.stressModifier.fieldStress[7] or 0 end
