@@ -483,3 +483,19 @@ group("review 6: the HUD puts each winter fact on its own line", function()
     renderText, g_gui = realRender, realGui
     T.ok("HUD drew them separately", lines ~= nil and drawn[lines[1]] == true and drawn[lines[2] or ""] == true)
 end)
+
+group("review 1: a half-frozen span takes half of part A's rain", function()
+    reset(); S273.setClock(5, 5, 1, 30); sky(10, 10, 10, 0, 0.5)
+    mgr.weatherIntegration:update()
+    local function run(state)
+        setTop(40); d7().lowerMm = 30; d7().evapDepl = LOAM.tewMm
+        soil:setWinterTick(state)
+        S273.quiet(function() soil:hourlyUpdate(mgr.weatherIntegration, 1) end)
+        return topMm() - 40 + d7().lastTa + d7().lastE, d7().lastRunoff
+    end
+    local open = run(nil)
+    local half, runoff = run({ shutShare = 0.5 })
+    T.ok("half-frozen: it rained", open > 0.5)
+    T.near("half-frozen: half the rain soaks in", half, open / 2, 0.02)
+    T.near("half-frozen: the other half runs off", runoff, open / 2, 0.02)
+end)

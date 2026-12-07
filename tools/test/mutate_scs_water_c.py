@@ -36,7 +36,7 @@ FILES = {
 MUTATIONS = [
     ('C1', 'snow water not x f', 'WW', [('WinterWater.SNOW_MM_PER_REAL_HOUR * snowScale * math.max(0, realHours)', 'WinterWater.SNOW_MM_PER_REAL_HOUR * snowScale', 1)]),
     ('C2', 'melt per game hour instead of per real hour', 'WW', [('WinterWater.MELT_MM_PER_C_DAY / 24 * tempC * realHours)', 'WinterWater.MELT_MM_PER_C_DAY / 24 * tempC)', 1)]),
-    ('C3', 'a sleep melts on the held reading, not the day curve', 'WW', [('temp = WinterWater.dayCurveTemp(tMin, tMax, abs % 24)', 'temp = wi.currentTemp', 1)]),
+    ('C3', 'a sleep melts on the held reading, not the day curve', 'WW', [('temp = WinterWater.dayCurveTemp(lo, hi, abs % 24)', 'temp = wi.currentTemp', 1)]),
     ('C4', 'frost stepped by Euler', 'WW', [('local f = self.frostIndex * keep - drive * (1 - keep) / k', 'local f = self.frostIndex + (-k * self.frostIndex - drive) * realHours / 24', 1)]),
     ('C5', 'no frost cap', 'WW', [('math.min(WinterWater.FROST_CAP, f))\nend\n\n--- Pack', 'f)\nend\n\n--- Pack', 1)]),
     ('C6', 'snow insulation ignored', 'WW', [('local drive = tempC * math.exp(-WinterWater.FROST_INSULATION_PER_MM * self.snowWaterMm)', 'local drive = tempC', 1)]),
@@ -50,7 +50,7 @@ MUTATIONS = [
     ('C14', 'frozen not passed to part B', 'WW', [('frozen = shutShare > 1 - 1e-9 }', 'frozen = false }', 1)]),
     ('C15', 'snow cover not passed to part B', 'WW', [('snowCover = coveredHours * 2 > hours,', 'snowCover = false,', 1)]),
     ('C16', 'melt not passed to part B', 'WW', [('meltMm = openMeltMm,', 'meltMm = 0,', 1)]),
-    ('C17', 'mild snow not passed to part B', 'SMS', [('    rainMm = rainMm + math.max(0, tonumber(winter.rainMm) or 0)\n', '', 1)]),
+    ('C17', 'mild snow not passed to part B', 'SMS', [('rainMm = rainMm - shutRainMm + math.max(0, tonumber(winter.rainMm) or 0)', 'rainMm = rainMm - shutRainMm', 1)]),
     ('C18', 'irrigation not gated when frozen', 'SMS', [('    if self:_isGroundShut() then\n', '    if false then\n', 1)]),
     ('C19', 'gate stays on with SCS switched off', 'SMS', [('    if mgr.settings ~= nil and mgr.settings.enabled == false then return false end\n', '', 1)]),
     ('C20', 'gated write refused', 'SMS', [('            self:_countFrozenRunoff(fieldId, total)\n            return true', '            self:_countFrozenRunoff(fieldId, total)\n            return false', 1)]),
