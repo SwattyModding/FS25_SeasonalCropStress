@@ -6,9 +6,9 @@
 -- Rainstar stands still and throws a PIE SECTOR, so processSprayerArea cannot
 -- describe where its water lands. This is the thin server-side sector sampler
 -- George asked for: it converts flow over the swept sector into millimetres,
--- turns millimetres into the suite's 0-1 moisture fraction with the SAME
--- constant the sprayer path already uses, and writes through the SAME certified
--- door (SoilMoistureSystem:applyWaterAtCell). No second moisture store, no
+-- keeps them in millimetres with the SAME constant the sprayer path uses
+-- (SCS-273), and writes through the SAME certified door
+-- (SoilMoistureSystem:applyWaterAtCell, which takes mm). No second moisture store, no
 -- ported Sherman simulation, no densmap writes.
 --
 -- Authority: server only. Clients read moisture through the normal Esc/HUD path
@@ -205,9 +205,9 @@ function IrrigatorSectorIntegration:_tickVehicle(vehicle, soilSystem, waterIndex
     if area <= 0 then return false end
     local mm = liters / area
 
-    -- Same constant the sprayer path uses: one store, one conversion.
-    local perLiter = (SprayerIntegration ~= nil and SprayerIntegration.MOISTURE_PER_LITER_PER_SQM)
-        or 0.0024
+    -- SCS-273: the water door takes mm. Same conversion as the sprayer path
+    -- (1 L per m2 = 1 mm).
+    local perLiter = (SprayerIntegration ~= nil and SprayerIntegration.MM_PER_LITRE_PER_M2) or 1.0
     local gain = mm * perLiter
     if gain <= 0 then return false end
 
@@ -245,7 +245,7 @@ function IrrigatorSectorIntegration:_tickVehicle(vehicle, soilSystem, waterIndex
 
     if self.manager ~= nil and self.manager.debugMode then
         print(string.format(
-            "[CropStress] Irrigator sector @(%.1f,%.1f): %.1f L over %.0f m2 = %.3f mm, +%.5f moisture x%d cells",
+            "[CropStress] Irrigator sector @(%.1f,%.1f): %.1f L over %.0f m2 = %.3f mm, +%.3f mm x%d points",
             ox, oz, liters, area, mm, gain, #pts))
     end
     return true
