@@ -171,6 +171,19 @@ function SaveLoadHandler:initialize()
     self.isInitialized = true
 end
 
+-- SCS-273: the water model a save was written with. A save without it is from
+-- before the millimetre model and is reset once at load (decision A-8).
+SaveLoadHandler.WATER_MODEL = "mm1"
+
+--- The water model the loaded save carried (any staged surface), or nil.
+function SaveLoadHandler:getLoadedWaterModel()
+    if type(self._staged) ~= "table" then return nil end
+    for _, snap in pairs(self._staged) do
+        if type(snap) == "table" and snap.waterModel ~= nil then return snap.waterModel end
+    end
+    return nil
+end
+
 -- ============================================================
 -- SAVE
 -- xmlFile is the XMLFile OBJECT provided by FS25 (method API, not globals).
@@ -258,6 +271,8 @@ function SaveLoadHandler:saveToXMLFile(xmlFile)
         -- cursor is written only once seeded, so a fresh save keeps nil and the
         -- first wake seeds the current day without inventing history.
         setInt(root .. "#moistureRevision", soilSystem.moistureRevision or 1)
+        -- SCS-273: the values above are millimetre-model values.
+        setString(root .. "#waterModel", SaveLoadHandler.WATER_MODEL)
         if soilSystem._lastSettledDay ~= nil then
             setInt(root .. "#lastSettledDay", soilSystem._lastSettledDay)
         end
@@ -427,6 +442,7 @@ function SaveLoadHandler:loadFromXMLFile(xmlFile)
     snap.fieldCount = i
 
     snap.moistureRevision = getInt(root .. "#moistureRevision", nil)
+    snap.waterModel       = getString(root .. "#waterModel", nil)
     snap.lastSettledDay   = getInt(root .. "#lastSettledDay", nil)
     snap.saveGeneration   = getInt(root .. "#saveGeneration", nil)
     local pendingPacked = getString(root .. "#mapWaterPending", nil)
@@ -518,6 +534,7 @@ function SaveLoadHandler:buildStateTable()
         -- the ledger so the mirror matches the own-XML carrier. The cursor is
         -- carried only once seeded (nil otherwise, mirroring the XML path).
         out.moistureRevision = soilSystem.moistureRevision or 1
+        out.waterModel = SaveLoadHandler.WATER_MODEL   -- SCS-273
         if soilSystem._lastSettledDay ~= nil then
             out.lastSettledDay = soilSystem._lastSettledDay
         end
