@@ -247,3 +247,10 @@
 - [x] src/CropStressModifier.lua: the hourly accrual and the harvest wrapper both return before stress or the yield cut when the farmland has no owning farm. The accrual also clears a stress value the field was holding.
 - [x] Drought paths only: heat and frost (#253) are not gated.
 - [~] In game (owed, TESTING row 658): owned fields still accrue and cut; mission and NPC land do neither, including a harvest on a contract field; a field that is sold loses its stress.
+
+## 2026-12-07: #263 with part D, decision 1 (the land gate on the shown loss and the cut)
+
+- [x] `src/CropStressModifier.lua`: `showsLoss`; `refreshStress` publishes 0 on land with no owning farm; `processFieldStress` no longer returns early or resets on that land; `hourlyUpdate` ends with `refreshAll`.
+- [x] `src/SoilMoistureSystem.lua`: `onFarmlandOwnerChanged` (server, not at load) refreshes the field's published loss and pushes it.
+- [x] `src/CropStressManager.lua`: `csForceStress` says when the field has no owning farm; the helper's comment.
+- [ ] Owed: in game (`tests/FS25_SeasonalCropStress-water-D2` in sw-suite).
